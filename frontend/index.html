@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bakuliner Kalsel - Kuliner Kalimantan Selatan</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      .gradient-header {
+        background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      }
+
+      .card {
+        transition: all 0.3s ease;
+      }
+
+      .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 9999px;
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+
+      .hero {
+        background: linear-gradient(
+            135deg,
+            rgba(5, 150, 105, 0.9),
+            rgba(4, 120, 87, 0.9)
+          ),
+          url("https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1200")
+            center/cover;
+        min-height: 400px;
+      }
+    </style>
+    <script>
+      const API_BASE = "http://localhost:3000/api";
+      let allData = [];
+      let categories = [];
+      let currentFilter = "";
+
+      // Fetch categories
+      async function getCategories() {
+        try {
+          const res = await fetch(`${API_BASE}?action=categories`);
+          const result = await res.json();
+          if (result.success) {
+            categories = result.data || [];
+            renderCategoryFilter();
+          }
+        } catch (error) {
+          console.error("Error loading categories:", error);
+        }
+      }
+
+      // Fetch all data
+      async function getData(search = "", kategori_id = 0) {
+        try {
+          let url = `${API_BASE}?limit=1000&offset=0`;
+          if (search) url += `&search=${encodeURIComponent(search)}`;
+          if (kategori_id > 0) url += `&kategori_id=${kategori_id}`;
+
+          const res = await fetch(url);
+          const result = await res.json();
+
+          if (result.success) {
+            allData = result.data || [];
+            renderData();
+            updateStats();
+          }
+        } catch (error) {
+          console.error("Error loading data:", error);
+          document.getElementById("kuliner-list").innerHTML = `
+          <div class="col-span-full text-center py-12">
+            <div class="text-6xl mb-4">❌</div>
+            <p class="text-red-500 text-lg">Gagal memuat data. Pastikan server berjalan!</p>
+          </div>
+        `;
+        }
+      }
+
+      // Render category filter
+      function renderCategoryFilter() {
+        const container = document.getElementById("category-filter");
+        container.innerHTML =
+          `
+        <button onclick="filterByCategory('')" 
+                class="px-4 py-2 rounded-lg transition font-medium ${
+                  !currentFilter
+                    ? "bg-green-600 text-white"
+                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                }">
+          Semua
+        </button>
+      ` +
+          categories
+            .map(
+              (cat) => `
+        <button onclick="filterByCategory('${cat.id}')" 
+                class="px-4 py-2 rounded-lg transition font-medium ${
+                  currentFilter == cat.id
+                    ? "bg-green-600 text-white"
+                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                }">
+          ${cat.nama_kategori}
+        </button>
+      `
+            )
+            .join("");
+      }
+
+      // Filter by category
+      function filterByCategory(kategori_id) {
+        currentFilter = kategori_id;
+        const searchTerm = document.getElementById("search-input").value;
+        getData(searchTerm, kategori_id);
+        renderCategoryFilter();
+      }
+
+      // Search handler
+      function handleSearch() {
+        const searchTerm = document.getElementById("search-input").value;
+        getData(searchTerm, currentFilter);
+      }
+
+      // Update statistics
+      function updateStats() {
+        document.getElementById("total-count").textContent = allData.length;
+        const avgRating =
+          allData.reduce((sum, item) => sum + parseFloat(item.rating || 0), 0) /
+            allData.length || 0;
+        document.getElementById("avg-rating").textContent =
+          avgRating.toFixed(1);
+      }
+
+      // Render data
+      function renderData() {
+        const list = document.getElementById("kuliner-list");
+
+        if (allData.length === 0) {
+          list.innerHTML = `
+          <div class="col-span-full text-center py-12">
+            <div class="text-6xl mb-4">🔍</div>
+            <p class="text-gray-500 text-lg">Tidak ada data ditemukan</p>
+          </div>
+        `;
+          return;
+        }
+
+        list.innerHTML = allData
+          .map(
+            (item) => `
+        <div class="card bg-white rounded-xl shadow-md overflow-hidden">
+          <div class="relative">
+            <img src="${
+              item.gambar ||
+              "https://via.placeholder.com/400x300/10b981/ffffff?text=No+Image"
+            }" 
+                 alt="${item.nama}" 
+                 class="w-full h-48 object-cover"
+                 onerror="this.src='https://via.placeholder.com/400x300/10b981/ffffff?text=No+Image'">
+            <div class="absolute top-3 right-3">
+              <span class="badge bg-yellow-400 text-yellow-900">⭐ ${
+                item.rating || 0
+              }</span>
+            </div>
+          </div>
+          <div class="p-4">
+            <h3 class="text-xl font-bold text-gray-800 mb-2">${item.nama}</h3>
+            <div class="space-y-1 mb-3">
+              <p class="text-sm text-gray-600">📍 ${item.lokasi || "-"}</p>
+              <p class="text-sm">
+                <span class="badge bg-green-100 text-green-800">${
+                  item.nama_kategori || "Tanpa Kategori"
+                }</span>
+              </p>
+            </div>
+            <p class="text-gray-700 text-sm">${
+              item.deskripsi || "Tidak ada deskripsi"
+            }</p>
+          </div>
+        </div>
+      `
+          )
+          .join("");
+      }
+
+      // Initialize
+      window.onload = async () => {
+        await getCategories();
+        await getData();
+      };
+    </script>
+  </head>
+
+  <body class="bg-gray-50">
+    <!-- Header -->
+    <header class="gradient-header text-white p-4 shadow-lg sticky top-0 z-50">
+      <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <div class="flex items-center gap-3">
+          <div class="text-3xl">🍽️</div>
+          <div>
+            <h1 class="text-2xl font-bold">Bakuliner Kalsel</h1>
+            <p class="text-sm text-green-100">
+              Kuliner Khas Kalimantan Selatan
+            </p>
+          </div>
+        </div>
+        <a
+          href="login.html"
+          class="bg-white bg-opacity-20 hover:bg-opacity-30 px-4 py-2 rounded-lg transition font-medium"
+        >
+          🔐 Admin
+        </a>
+      </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section
+      class="hero text-white flex items-center justify-center text-center p-8"
+    >
+      <div>
+        <h2 class="text-4xl md:text-5xl font-bold mb-4">
+          Temukan Kuliner Terbaik
+        </h2>
+        <p class="text-xl mb-8">
+          Jelajahi kekayaan cita rasa Kalimantan Selatan
+        </p>
+        <div class="flex gap-2 items-center justify-center">
+          <span class="text-2xl font-bold" id="total-count">0</span>
+          <span class="text-lg">Kuliner Tersedia</span>
+          <span class="mx-4">|</span>
+          <span class="text-2xl">⭐</span>
+          <span class="text-2xl font-bold" id="avg-rating">0</span>
+          <span class="text-lg">Rating Rata-rata</span>
+        </div>
+      </div>
+    </section>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-6 space-y-6">
+      <!-- Search & Filter -->
+      <div class="bg-white rounded-xl shadow-lg p-6">
+        <div class="mb-4">
+          <input
+            type="text"
+            id="search-input"
+            onkeyup="handleSearch()"
+            placeholder="🔍 Cari kuliner..."
+            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 transition"
+          />
+        </div>
+        <div class="flex flex-wrap gap-2" id="category-filter">
+          <!-- Category buttons will be rendered here -->
+        </div>
+      </div>
+
+      <!-- Kuliner List -->
+      <div class="bg-white rounded-xl shadow-lg p-6">
+        <h2
+          class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2"
+        >
+          <span>🍽️</span> Daftar Kuliner
+        </h2>
+        <div
+          id="kuliner-list"
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+        >
+          <!-- Data will be loaded here -->
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white p-6 mt-12">
+      <div class="max-w-7xl mx-auto text-center">
+        <p>&copy; 2024 Bakuliner Kalsel. All rights reserved.</p>
+        <p class="text-sm text-gray-400 mt-2">
+          Kuliner Khas Kalimantan Selatan
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
